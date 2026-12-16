@@ -21,7 +21,7 @@ from scyes.integrations.msg_scheduler import create_msg_scheduler_tool
 from scyes.integrations.buttons import create_buttons_tool
 
 # from scyes.llm.model_router import get_model
-from scyes.llm.google import langchain_fallback_models, is_unavailable
+from scyes.llm.google import google_model, is_unavailable, langchain_fallback_models
 
 from scyes.observability.langfuse import langfuse  # noqa F401
 from langfuse.langchain import CallbackHandler

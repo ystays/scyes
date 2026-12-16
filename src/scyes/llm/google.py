@@ -1,6 +1,7 @@
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_xai import ChatXAI
 from scyes.config import app_config
+from scyes.llm.model import GEMINI_3_1_FLASH_LITE, GEMINI_4_HYDROGEN
 
 
 def is_unavailable(e: Exception) -> bool:
@@ -8,12 +9,11 @@ def is_unavailable(e: Exception) -> bool:
 
 GEMINI_3_FLASH = "gemini-3-flash-preview"
 GEMINI_2_5_FLASH = "gemini-2.5-flash"
-GEMINI_3_1_FLASH_LITE = "gemini-3.1-flash-lite"
 GEMMA_4_31B = "gemma-4-31b-it"
 
 google_model = ChatGoogleGenerativeAI(
     google_api_key=app_config.google_api_key,
-    model=GEMINI_3_1_FLASH_LITE,
+    model=GEMINI_4_HYDROGEN,
     temperature=1.0,  # Gemini 3.0+ defaults to 1.0
     max_tokens=None,
     timeout=None,
