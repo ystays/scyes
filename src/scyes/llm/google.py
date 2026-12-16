@@ -1,7 +1,7 @@
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_xai import ChatXAI
 from scyes.config import app_config
-from scyes.llm.model import GEMINI_3_1_FLASH_LITE, GEMINI_4_HYDROGEN
+from scyes.llm.model import GEMINI_4_HYDROGEN
 
 
 def is_unavailable(e: Exception) -> bool:
@@ -48,7 +48,7 @@ gemini_2_5_flash_model = ChatGoogleGenerativeAI(
 )
 
 # Ordered fallback list for pydantic_ai agents
-GOOGLE_FALLBACK_MODELS = [GEMINI_3_1_FLASH_LITE, GEMINI_3_FLASH, GEMMA_4_31B]
+GOOGLE_FALLBACK_MODELS = [GEMINI_4_HYDROGEN, GEMINI_3_FLASH, GEMMA_4_31B]
 
 # Ordered fallback list for langchain agents
 langchain_fallback_models = [google_model, gemini_3_flash_model, gemma_4_31b_model]

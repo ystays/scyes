@@ -18,7 +18,7 @@ from pathlib import Path
 
 from pydantic_ai.models.google import GoogleModel
 
-from scyes.llm.google import GEMINI_3_1_FLASH_LITE
+from scyes.llm.model import GEMINI_4_HYDROGEN
 from scyes.llm.pydantic_agent.agent import create_pyd_agent
 from scyes.llm.pydantic_agent.backends import InMemoryBackend, LocalDirBackend, SessionManager
 from scyes.llm.pydantic_agent.deps import AgentDeps
@@ -76,7 +76,7 @@ async def _run(args: argparse.Namespace) -> None:
     if args.provider == "chatgpt-plus":
         model = ChatGPTCodexModel(args.model or DEFAULT_CODEX_MODEL)
     else:
-        model = GoogleModel(args.model or GEMINI_3_1_FLASH_LITE)
+        model = GoogleModel(args.model or GEMINI_4_HYDROGEN)
 
     agent = create_pyd_agent(model)
     deps = AgentDeps(fs=fs, user_id=args.user, session_id=session_id)
