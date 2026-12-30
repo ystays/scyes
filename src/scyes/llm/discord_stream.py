@@ -19,7 +19,7 @@ async def render_agent_stream(
     send_fn: Callable[[str], Awaitable[Message]],
     stream: AsyncGenerator[tuple[BaseMessage, dict[str, Any]]],
     *,
-    timeout: float = 120,
+    timeout: float = 600,
 ) -> None:
     """Stream text into a Discord placeholder, replacing it even on failure."""
     buffer = ""
