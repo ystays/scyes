@@ -1,25 +1,34 @@
 """FastAPI server"""
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import uvicorn
 from scyes.llm.langchain_agent import ainvoke_agent
 from scyes.llm.adk_agent import ainvoke_adk_agent
-from fastapi import StreamingResponse
 
 import logging
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="My API Server")
+app = FastAPI(title="scyes Agent API")
+_STATIC_DIR = Path(__file__).parent / "static"
+
+if (_STATIC_DIR / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=_STATIC_DIR / "assets"), name="assets")
 
 
 @app.get("/")
 async def root():
-    """Root endpoint."""
-    return {"message": "Hello!", "status": "running"}
+    """Serve the chat UI when the frontend has been built."""
+    index = _STATIC_DIR / "index.html"
+    if index.is_file():
+        return FileResponse(index)
+    return {"message": "scyes agent API", "status": "running"}
 
 @app.get("/api/health")
 async def health_check():

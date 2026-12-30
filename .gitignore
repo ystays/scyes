@@ -211,3 +211,8 @@ __marimo__/
 credentials.json
 scyes-*.json
 token.json
+
+# Frontend dependencies and build output
+frontend/node_modules/
+src/scyes/server/static/*
+!src/scyes/server/static/.gitkeep
