@@ -1,15 +1,11 @@
-from typing import AsyncIterator, Any, Callable
+from collections.abc import AsyncGenerator, Callable
 from datetime import datetime
 import logging
+from typing import Any
 
 import discord
 from langchain.agents import create_agent
-from langchain_core.messages import (
-    AIMessageChunk,
-    SystemMessage,
-    HumanMessage,
-    BaseMessage,
-)
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
 from scyes.integrations.tavily import tavily_search
@@ -21,6 +17,7 @@ from scyes.integrations.msg_scheduler import create_msg_scheduler_tool
 from scyes.integrations.buttons import create_buttons_tool
 
 # from scyes.llm.model_router import get_model
+from scyes.llm.discord_stream import render_agent_stream
 from scyes.llm.google import google_model, is_unavailable, langchain_fallback_models
 
 from scyes.observability.langfuse import langfuse  # noqa F401
@@ -33,30 +30,8 @@ logger = logging.getLogger(__name__)
 
 
 async def stream_agent_to_message(message, send_fn, input, msg_history, bot, channel_id, scheduler):
-    buffer = ""
-    chunk_count = 0
-    async for token, metadata in astream_agent(input, msg_history, bot, channel_id, scheduler):
-        if (
-            not isinstance(token, AIMessageChunk)
-            or len(token.content_blocks) == 0
-            or token.content_blocks[0]["type"] != "text"
-        ):
-            continue
-
-        buffer += token.content_blocks[0]["text"]
-        chunk_count += 1
-
-        if len(buffer) > 2000:
-            await message.edit(content=buffer[:2000])
-            buffer = buffer[2000:]
-            chunk_count = 0
-            message = await send_fn(buffer + "...")
-            continue
-
-        if chunk_count % 2 == 0:
-            await message.edit(content=buffer + "...")
-
-    await message.edit(content=buffer)
+    stream = astream_agent(input, msg_history, bot, channel_id, scheduler)
+    await render_agent_stream(message, send_fn, stream)
 
 
 def make_button_callback(bot, channel_id: int, scheduler) -> Callable:
@@ -104,7 +79,7 @@ async def astream_agent(
     bot=None,
     channel_id: int = 0,
     scheduler=None,
-) -> AsyncIterator[dict[str, Any] | Any]:
+) -> AsyncGenerator[tuple[BaseMessage, dict[str, Any]]]:
     system_prompt = SystemMessage(
         content=[
             {
@@ -121,41 +96,37 @@ async def astream_agent(
 
     try:
         mcp_client = MultiServerMCPClient(HA_MCP_CONFIG)
+        mcp_tools = await mcp_client.get_tools()
+    except Exception as mcp_err:
+        logger.warning(f"MCP tools unavailable, skipping: {mcp_err}")
+        mcp_tools = []
+
+    tools = (
+        [
+            tavily_search,
+            wikipedia,
+            giphy,
+        ]
+        + [create_msg_scheduler_tool(bot, channel_id, scheduler)]
+        + [create_buttons_tool(bot, channel_id, make_button_callback(bot, channel_id, scheduler))]
+        + mcp_tools
+    )
+
+    last_err = None
+    for model in langchain_fallback_models:
         try:
-            mcp_tools = await mcp_client.get_tools()
-        except Exception as mcp_err:
-            logger.warning(f"MCP tools unavailable, skipping: {mcp_err}")
-            mcp_tools = []
-
-        tools = (
-            [
-                tavily_search,
-                wikipedia,
-                giphy,
-            ]
-            + [create_msg_scheduler_tool(bot, channel_id, scheduler)]
-            + [create_buttons_tool(bot, channel_id, make_button_callback(bot, channel_id, scheduler))]
-            + mcp_tools
-        )
-
-        last_err = None
-        for model in langchain_fallback_models:
-            try:
-                agent = create_agent(model, system_prompt=system_prompt, tools=tools)
-                async for item in agent.astream(
-                    {"messages": messages},
-                    stream_mode="messages",
-                    config={"callbacks": [langfuse_handler]},
-                ):
-                    yield item
-                return
-            except Exception as e:
-                if is_unavailable(e):
-                    logger.warning(f"Model {model.model} unavailable, trying fallback: {e}")
-                    last_err = e
-                    continue
+            agent = create_agent(model, system_prompt=system_prompt, tools=tools)
+            async for item in agent.astream(
+                {"messages": messages},
+                stream_mode="messages",
+                config={"callbacks": [langfuse_handler]},
+            ):
+                yield item
+            return
+        except Exception as e:
+            if not is_unavailable(e):
                 raise
+            logger.warning("Model %s unavailable: %s", model.model, e)
+            last_err = e
 
-        yield AIMessageChunk(content=f"Error streaming LLM response: {str(last_err)}"), {}
-    except Exception as e:
-        yield AIMessageChunk(content=f"Error streaming LLM response: {str(e)}"), {}
+    raise RuntimeError("All configured agent models are unavailable") from last_err
