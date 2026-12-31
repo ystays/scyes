@@ -216,3 +216,6 @@ token.json
 frontend/node_modules/
 src/scyes/server/static/*
 !src/scyes/server/static/.gitkeep
+
+.agents/skills
+*.code-workspace
